@@ -38,7 +38,7 @@ export function TimeChart({ type, areas, sessions, buckets, now }: {
 /** One period's time per area, as columns or as a pie */
 export function DayChart({ type, areas, values }: { type: "bar" | "pie"; areas: Area[]; values: Record<string, number> }) {
   const data = areas.filter((a) => values[a.id]).map((a) => ({ name: a.name, color: a.color, ms: values[a.id] }));
-  if (!data.length) return <p className="text-sm text-muted-foreground">Nothing logged today. Start a timer on the Tasks page.</p>;
+  if (!data.length) return <p className="text-sm text-muted-foreground">Nothing to show yet. Start a timer on the Tasks page.</p>;
   const tip = { ...tooltip, formatter: (ms: number) => duration(ms), itemStyle: { color: "var(--popover-foreground)" } };
   // Animation is off because the data changes every second while a timer runs
   return (

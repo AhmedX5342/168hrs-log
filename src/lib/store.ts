@@ -3,11 +3,12 @@ import { saveFile } from "./save";
 
 export interface Area { id: string; name: string; icon: string; color: string }
 /** end is null while the timer is running */
-export interface Session { id: string; areaId: string; start: number; end: number | null }
+export interface Session { id: string; areaId: string; start: number; end: number | null; label?: string }
+export type View = "bar" | "pie" | "timeline" | "schedule";
 export interface Settings {
   name: string; onboarded: boolean; theme: "light" | "dark";
   weekStartsOn: number; clockFormat: "12" | "24"; areas: Area[];
-  homeChart?: "bar" | "pie";
+  homeChart?: View; analyticsView?: View;
 }
 export interface Data {
   settings: Settings; sessions: Session[];
@@ -17,6 +18,13 @@ export interface Data {
   sleepAsked?: string;
 }
 export const SLEEP: Area = { id: "sleep", name: "Sleep", icon: "moon", color: "#6366f1" };
+
+/** One-off entries: named per session, never added to the user's areas */
+export const OTHER: Area = { id: "other", name: "Other", icon: "sparkles", color: "#f59e0b" };
+/** Display only, never stored */
+export const UNLOGGED: Area = { id: "unlogged", name: "Unlogged", icon: "moon", color: "#64748b55" };
+export const nameOf = (s: Session, areas: Area[]) =>
+  s.label ?? [...areas, OTHER, UNLOGGED].find((a) => a.id === s.areaId)?.name ?? "Unknown";
 
 const KEY = "168hrs-log:data";
 const DEFAULTS: Data = {
@@ -60,8 +68,8 @@ export const patch = (p: Partial<Settings>) => set({ ...data, settings: { ...dat
 const stopped = () => data.sessions.map((s) => (s.end === null ? { ...s, end: Date.now() } : s));
 export const stop = () => set({ ...data, sessions: stopped() });
 /** Only one timer runs at a time: starting one stops the other. */
-export const start = (areaId: string) =>
-  set({ ...data, sessions: [...stopped(), { id: crypto.randomUUID(), areaId, start: Date.now(), end: null }] });
+export const start = (areaId: string, label?: string) =>
+  set({ ...data, sessions: [...stopped(), { id: crypto.randomUUID(), areaId, start: Date.now(), end: null, label }] });
 export const removeSession = (id: string) =>
   set({ ...data, sessions: data.sessions.filter((s) => s.id !== id) });
 export const removeArea = (id: string) =>
@@ -91,16 +99,16 @@ export function useNow() {
 }
 
 /** Adds a finished entry. Returns an error message, or null on success. */
-export function addSession(areaId: string, from: number, to: number): string | null {
+export function addSession(areaId: string, from: number, to: number, label?: string): string | null {
   const now = Date.now();
   if (to <= from) return "End must be after start.";
   if (to > now) return "That time is in the future.";
   const hit = data.sessions.find((s) => s.start < to && (s.end ?? now) > from);
   if (hit) {
-    const name = data.settings.areas.find((a) => a.id === hit.areaId)?.name ?? "another entry";
+    const name = nameOf(hit, data.settings.areas);
     return `Overlaps with ${name} (${new Date(hit.start).toLocaleString()}${hit.end ? "" : ", still running"}).`;
   }
-  set({ ...data, sessions: [...data.sessions, { id: crypto.randomUUID(), areaId, start: from, end: to }] });
+  set({ ...data, sessions: [...data.sessions, { id: crypto.randomUUID(), areaId, start: from, end: to, label }] });
   return null;
 }
 

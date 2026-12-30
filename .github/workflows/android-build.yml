@@ -1,0 +1,59 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;35.0.0 platforms;android-35
+      - run: npm ci
+      - run: npm run build
+      - name: Add and sync Capacitor Android
+        run: |
+          [ -d android ] || npx cap add android
+          npx cap sync android
+      # Same signing key every build, so a new APK installs over the old one and keeps your data
+      - name: Restore debug keystore
+        env:
+          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::DEBUG_KEYSTORE_BASE64 is not set; this APK cannot update a previous install"
+          else
+            mkdir -p ~/.android
+            echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Name APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "168hrs-${{ github.sha }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 168hrs-apk
+          path: 168hrs-${{ github.sha }}.apk
+          retention-days: 30
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}-${{ github.sha }}
+          name: APK build #${{ github.run_number }}
+          body: Debug APK from `${{ github.ref_name }}` (`${{ github.sha }}`).
+          files: 168hrs-${{ github.sha }}.apk
+          make_latest: true

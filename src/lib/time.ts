@@ -49,3 +49,12 @@ export function gaps(sessions: Session[], from: number, to: number, now: number,
   return out;
 }
 export const length = (list: [number, number][]) => list.reduce((n, [a, b]) => n + b - a, 0);
+
+export const appTime = (appUse: { start: number; end: number }[], from: number, to: number) =>
+  appUse.reduce((n, u) => n + Math.max(0, Math.min(u.end, to) - Math.max(u.start, from)), 0);
+
+/** Sessions plus a pseudo-session for every unlogged stretch, so views can draw them alike */
+export const withGaps = (sessions: Session[], from: number, to: number, now: number, appUse: { start: number }[]): Session[] => [
+  ...sessions,
+  ...gaps(sessions, from, to, now, appUse).map(([a, b]) => ({ id: `gap-${a}`, areaId: "unlogged", start: a, end: b })),
+];

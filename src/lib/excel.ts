@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import type { Data } from "./store";
+import { OTHER, nameOf, type Data } from "./store";
 import { saveFile } from "./save";
 import { addDays, fmt, gaps, length, startOfDay, sum, totals } from "./time";
 
@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 /** Summary, one row per day, and every logged or unlogged stretch in [from, to). */
 export async function exportExcel({ settings, sessions, appUse = [] }: Data, from: number, to: number) {
   const now = Date.now();
-  const { areas } = settings;
+  const areas = [...settings.areas, OTHER];
   const book = new ExcelJS.Workbook();
   const sheet = (name: string, headers: string[]) => {
     const s = book.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
@@ -37,7 +37,7 @@ export async function exportExcel({ settings, sessions, appUse = [] }: Data, fro
       (sum(t) + length(free)) / DAY, (totals(use, d, next, now).app ?? 0) / DAY]);
     const rows = [
       ...sessions.map((s) => ({ a: Math.max(s.start, d), b: Math.min(s.end ?? now, next),
-        name: areas.find((x) => x.id === s.areaId)?.name ?? "Unknown" })),
+        name: nameOf(s, areas) })),
       ...free.map(([a, b]) => ({ a, b, name: "Unlogged" })),
     ].filter((r) => r.b > r.a).sort((x, y) => x.a - y.a);
     rows.forEach((r) => timeline.addRow([day, time(r.a), r.b === next ? "24:00:00" : time(r.b), (r.b - r.a) / DAY, r.name]));
