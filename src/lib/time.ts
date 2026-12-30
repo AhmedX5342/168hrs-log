@@ -1,0 +1,35 @@
+import type { Session } from "./store";
+
+export const HOUR = 3_600_000;
+export const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+export const addDays = (t: number, n: number) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+export const addMonths = (t: number, n: number) => { const d = new Date(t); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getTime(); };
+export const startOfWeek = (t: number, first: number) => addDays(startOfDay(t), -((new Date(t).getDay() - first + 7) % 7));
+
+export type Period = "day" | "week" | "month";
+export function range(period: Period, t: number, first: number): [number, number] {
+  if (period === "day") return [startOfDay(t), addDays(startOfDay(t), 1)];
+  if (period === "week") { const s = startOfWeek(t, first); return [s, addDays(s, 7)]; }
+  const s = addMonths(startOfDay(t), 0);
+  return [s, addMonths(s, 1)];
+}
+export const shift = (period: Period, t: number, n: number) =>
+  period === "month" ? addMonths(t, n) : addDays(t, period === "week" ? n * 7 : n);
+
+/** Milliseconds per area inside [from, to). Sessions crossing a boundary are split. */
+export function totals(sessions: Session[], from: number, to: number, now: number) {
+  const out: Record<string, number> = {};
+  for (const s of sessions) {
+    const ms = Math.min(s.end ?? now, to) - Math.max(s.start, from);
+    if (ms > 0) out[s.areaId] = (out[s.areaId] ?? 0) + ms;
+  }
+  return out;
+}
+export const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+
+export const duration = (ms: number) => `${Math.floor(ms / HOUR)}h ${Math.floor((ms % HOUR) / 60000)}m`;
+export const stopwatch = (ms: number) =>
+  [ms / HOUR, (ms / 60000) % 60, (ms / 1000) % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+export const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", o).format(t);
+export const clock = (t: number, f: "12" | "24") =>
+  fmt(t, { hour: "2-digit", minute: "2-digit", hourCycle: f === "12" ? "h12" : "h23" });

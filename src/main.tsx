@@ -1,10 +1,73 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
+import { StrictMode, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { HashRouter, NavLink, Route, Routes } from "react-router-dom";
+import { BarChart3, House, ListTodo, Settings } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useData } from "@/lib/store";
+import Onboarding from "@/pages/Onboarding";
+import Home from "@/pages/Home";
+import Tasks from "@/pages/Tasks";
+import Analytics from "@/pages/Analytics";
+import SettingsPage from "@/pages/Settings";
+import "./styles.css";
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const NAV = [
+  { to: "/", label: "Home", icon: House },
+  { to: "/tasks", label: "Tasks", icon: ListTodo },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/settings", label: "Settings", icon: Settings },
+];
+
+function App() {
+  const { settings } = useData();
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", settings.theme === "dark");
+  }, [settings.theme]);
+
+  if (!settings.onboarded) return <Onboarding />;
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-5 py-8 md:flex">
+        <NavLink to="/" className="mb-10 flex items-baseline gap-1 px-2">
+          <span className="font-display text-4xl text-gradient-primary">168</span>
+          <span className="text-sm font-semibold tracking-[0.2em] text-muted-foreground">hrs log</span>
+        </NavLink>
+        <nav className="flex flex-col gap-1">
+          {NAV.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end className={({ isActive }) => cn(
+              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+              isActive && "bg-sidebar-primary text-sidebar-primary-foreground")}>
+              <Icon className="size-4" />{label}
+            </NavLink>
+          ))}
+        </nav>
+        <p className="mt-auto px-2 text-xs text-muted-foreground">
+          Making the hours count, <span className="text-foreground">{settings.name}</span>.
+        </p>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-8 md:pb-12 md:pt-10">
+        <div className="mx-auto max-w-6xl animate-fade-up">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Routes>
+        </div>
+      </main>
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
+        {NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end className={({ isActive }) => cn(
+            "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground", isActive && "text-primary")}>
+            <Icon className="size-5" />{label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode><HashRouter><App /></HashRouter></StrictMode>,
+);
