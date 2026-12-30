@@ -130,3 +130,18 @@ For new builds to install over old ones, set the `DEBUG_KEYSTORE_BASE64` reposit
 ## Data
 
 Everything stays on your device, in **localStorage**. Export a backup from **Settings** before clearing browser data, uninstalling, or switching devices.
+
+
+## Building APK locally
+# Install dependencies
+npm ci
+
+# Build web application
+npm run build
+
+# Sync Capacitor Android
+npx cap sync android
+
+# Build APK
+cd android
+./gradlew assembleDebug
