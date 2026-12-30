@@ -20,16 +20,23 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     const [y, m] = month.split("-").map(Number);
     const [from, to] =
-      mode === "year" ? [new Date(+year, 0, 1).getTime(), new Date(+year + 1, 0, 1).getTime()]
-      : mode === "month" ? [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()]
-      : [new Date(`${start}T00:00`).getTime(), addDays(new Date(`${end}T00:00`).getTime(), 1)];
+      mode === "year"
+        ? [new Date(+year, 0, 1).getTime(), new Date(+year + 1, 0, 1).getTime()]
+        : mode === "month"
+          ? [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()]
+          : [
+              new Date(`${start}T00:00`).getTime(),
+              addDays(new Date(`${end}T00:00`).getTime(), 1),
+            ];
     if (!(to > from)) return setStatus("The to date is before the from date.");
     setStatus("Preparing…");
     try {
       // loaded on demand: the Excel library is large
       await (await import("@/lib/excel")).exportExcel(data, from, to);
       close();
-    } catch { setStatus("Export failed."); }
+    } catch {
+      setStatus("Export failed.");
+    }
   };
 
   return (
@@ -39,21 +46,71 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <h2 className="text-2xl">Export to Excel</h2>
           <div className="grid grid-cols-3 gap-2">
             {(["year", "month", "range"] as const).map((x) => (
-              <Button key={x} type="button" className="capitalize" variant={x === mode ? "default" : "outline"} onClick={() => setMode(x)}>{x === "range" ? "Period" : x}</Button>
+              <Button
+                key={x}
+                type="button"
+                className="capitalize"
+                variant={x === mode ? "default" : "outline"}
+                onClick={() => setMode(x)}
+              >
+                {x === "range" ? "Period" : x}
+              </Button>
             ))}
           </div>
-          {mode === "year" && <div><Label>Year</Label><Input type="number" min={2000} max={2100} required value={year} onChange={(e) => setYear(e.target.value)} /></div>}
-          {mode === "month" && <div><Label>Month</Label><Input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} /></div>}
+          {mode === "year" && (
+            <div>
+              <Label>Year</Label>
+              <Input
+                type="number"
+                min={2000}
+                max={2100}
+                required
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+              />
+            </div>
+          )}
+          {mode === "month" && (
+            <div>
+              <Label>Month</Label>
+              <Input
+                type="month"
+                required
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              />
+            </div>
+          )}
           {mode === "range" && (
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>From date</Label><Input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
-              <div><Label>To date</Label><Input type="date" required value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+              <div>
+                <Label>From date</Label>
+                <Input
+                  type="date"
+                  required
+                  value={start}
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>To date</Label>
+                <Input
+                  type="date"
+                  required
+                  value={end}
+                  onChange={(e) => setEnd(e.target.value)}
+                />
+              </div>
             </div>
           )}
           <p className="text-sm text-muted-foreground">{status}</p>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={status === "Preparing…"}>Export</Button>
+            <Button type="button" variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={status === "Preparing…"}>
+              Export
+            </Button>
           </div>
         </form>
       )}

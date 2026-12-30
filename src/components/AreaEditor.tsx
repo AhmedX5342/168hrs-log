@@ -8,39 +8,91 @@ import { nextAreaColor, tint } from "@/features/life-areas/colors";
 import { AreaColorButton } from "@/features/life-areas/AreaColorButton";
 import type { Area } from "@/lib/store";
 
-export function AreaEditor({ areas, onChange, onRemove }: {
-  areas: Area[]; onChange: (a: Area[]) => void; onRemove: (id: string) => void;
+export function AreaEditor({
+  areas,
+  onChange,
+  onRemove,
+}: {
+  areas: Area[];
+  onChange: (a: Area[]) => void;
+  onRemove: (id: string) => void;
 }) {
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("sparkles");
-  const update = (id: string, p: Partial<Area>) => onChange(areas.map((a) => (a.id === id ? { ...a, ...p } : a)));
+  const update = (id: string, p: Partial<Area>) =>
+    onChange(areas.map((a) => (a.id === id ? { ...a, ...p } : a)));
   const add = () => {
     if (!name.trim()) return;
-    onChange([...areas, { id: crypto.randomUUID(), name: name.trim(), icon, color: nextAreaColor(areas) }]);
+    onChange([
+      ...areas,
+      {
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        icon,
+        color: nextAreaColor(areas),
+      },
+    ]);
     setName("");
   };
   return (
     <div className="space-y-2">
       {areas.map((a) => (
-        <div key={a.id} className="flex items-center gap-3 rounded-2xl border bg-card p-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl" style={{ background: tint(a.color), color: a.color }}>
+        <div
+          key={a.id}
+          className="flex items-center gap-3 rounded-2xl border bg-card p-3"
+        >
+          <div
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+            style={{ background: tint(a.color), color: a.color }}
+          >
             <LifeAreaIcon icon={a.icon} className="size-4" />
           </div>
-          <Input aria-label="Area name" value={a.name} onChange={(e) => update(a.id, { name: e.target.value })} />
-          <AreaColorButton color={a.color} onChange={(color) => update(a.id, { color })} />
-          <Button variant="ghost" size="icon" aria-label={`Remove ${a.name}`} onClick={() => onRemove(a.id)}><Trash2 /></Button>
+          <Input
+            aria-label="Area name"
+            value={a.name}
+            onChange={(e) => update(a.id, { name: e.target.value })}
+          />
+          <AreaColorButton
+            color={a.color}
+            onChange={(color) => update(a.id, { color })}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Remove ${a.name}`}
+            onClick={() => onRemove(a.id)}
+          >
+            <Trash2 />
+          </Button>
         </div>
       ))}
       <div className="space-y-3 rounded-2xl border border-dashed p-4">
         <div className="flex gap-2">
-          <Input placeholder="New time area" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-          <Button onClick={add}><Plus /> Add</Button>
+          <Input
+            placeholder="New time area"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          <Button onClick={add}>
+            <Plus /> Add
+          </Button>
         </div>
         <div className="flex flex-wrap gap-2">
           {Object.keys(LIFE_AREA_ICONS).map((k) => (
-            <button key={k} type="button" aria-label={k} aria-pressed={icon === k} onClick={() => setIcon(k)}
-              className={cn("flex size-9 items-center justify-center rounded-xl border transition-colors",
-                icon === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")}>
+            <button
+              key={k}
+              type="button"
+              aria-label={k}
+              aria-pressed={icon === k}
+              onClick={() => setIcon(k)}
+              className={cn(
+                "flex size-9 items-center justify-center rounded-xl border transition-colors",
+                icon === k
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "hover:bg-accent",
+              )}
+            >
               <LifeAreaIcon icon={k} className="size-4" />
             </button>
           ))}

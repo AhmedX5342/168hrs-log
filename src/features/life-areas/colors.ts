@@ -17,7 +17,8 @@ export const AREA_COLORS = [
 /** Used for tasks that have no life area. */
 export const NO_AREA_COLOR = "#94a3b8";
 
-export const colorAt = (i: number): string => AREA_COLORS[i % AREA_COLORS.length]!;
+export const colorAt = (i: number): string =>
+  AREA_COLORS[i % AREA_COLORS.length]!;
 
 /** First preset not already used by an existing area. */
 export function nextAreaColor(areas: { color?: string | undefined }[]): string {

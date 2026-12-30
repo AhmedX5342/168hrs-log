@@ -18,6 +18,12 @@ export async function saveFile(name: string, blob: Blob) {
     r.onerror = () => reject(r.error);
     r.readAsDataURL(blob);
   });
-  const { uri } = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
-  await Share.share({ title: name, files: [uri] }).catch(() => { /* share sheet dismissed */ });
+  const { uri } = await Filesystem.writeFile({
+    path: name,
+    data,
+    directory: Directory.Cache,
+  });
+  await Share.share({ title: name, files: [uri] }).catch(() => {
+    /* share sheet dismissed */
+  });
 }

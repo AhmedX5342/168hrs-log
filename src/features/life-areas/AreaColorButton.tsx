@@ -1,4 +1,8 @@
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { AREA_COLORS } from "./colors";
 
@@ -31,7 +35,8 @@ export function AreaColorButton({
               onClick={() => onChange(c)}
               className={cn(
                 "size-7 rounded-full ring-offset-2 ring-offset-popover transition",
-                c.toLowerCase() === color.toLowerCase() && "ring-2 ring-foreground",
+                c.toLowerCase() === color.toLowerCase() &&
+                  "ring-2 ring-foreground",
               )}
               style={{ backgroundColor: c }}
             />
