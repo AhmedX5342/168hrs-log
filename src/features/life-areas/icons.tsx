@@ -5,6 +5,7 @@ import {
   Heart,
   Laptop,
   BookOpen,
+  Moon,
   Music,
   Palette,
   Home,
@@ -40,6 +41,7 @@ export const LIFE_AREA_ICONS: Record<string, LucideIcon> = {
   coffee: Coffee,
   plane: Plane,
   sparkles: Sparkles,
+  moon: Moon,
 };
 
 export function LifeAreaIcon({

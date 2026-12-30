@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { HashRouter, NavLink, Route, Routes } from "react-router-dom";
 import { BarChart3, House, ListTodo, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useData } from "@/lib/store";
+import { logSleep, skipSleep, trackAppUse, useData } from "@/lib/store";
+import { TimeRangeDialog } from "@/components/TimeRangeDialog";
 import Onboarding from "@/pages/Onboarding";
 import Home from "@/pages/Home";
 import Tasks from "@/pages/Tasks";
@@ -19,7 +20,7 @@ const NAV = [
 ];
 
 function App() {
-  const { settings } = useData();
+  const { settings, sleepAsked } = useData();
   useEffect(() => {
     document.documentElement.classList.toggle("dark", settings.theme === "dark");
   }, [settings.theme]);
@@ -28,6 +29,10 @@ function App() {
 
   return (
     <div className="flex min-h-screen">
+      {sleepAsked !== new Date(Date.now() - 4 * 3_600_000).toDateString() && (
+        <TimeRangeDialog title="How did you sleep last night?" labels={["Went to bed", "Woke up"]} cancel="Skip"
+          onSave={logSleep} onClose={skipSleep} />
+      )}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-5 py-8 md:flex">
         <NavLink to="/" className="mb-10 flex items-baseline gap-1 px-2">
           <span className="font-display text-4xl text-gradient-primary">168</span>
@@ -68,6 +73,7 @@ function App() {
   );
 }
 
+trackAppUse();
 createRoot(document.getElementById("root")!).render(
   <StrictMode><HashRouter><App /></HashRouter></StrictMode>,
 );

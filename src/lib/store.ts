@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { saveFile } from "./save";
 
 export interface Area { id: string; name: string; icon: string; color: string }
 /** end is null while the timer is running */
@@ -7,7 +8,14 @@ export interface Settings {
   name: string; onboarded: boolean; theme: "light" | "dark";
   weekStartsOn: number; clockFormat: "12" | "24"; areas: Area[];
 }
-export interface Data { settings: Settings; sessions: Session[] }
+export interface Data {
+  settings: Settings; sessions: Session[];
+  /** stretches when the app was on screen; overlaps sessions, so never counted in totals */
+  appUse?: { start: number; end: number }[];
+  /** day (toDateString) the sleep question was last answered or skipped */
+  sleepAsked?: string;
+}
+export const SLEEP: Area = { id: "sleep", name: "Sleep", icon: "moon", color: "#6366f1" };
 
 const KEY = "168hrs-log:data";
 const DEFAULTS: Data = {
@@ -57,6 +65,7 @@ export const removeSession = (id: string) =>
   set({ ...data, sessions: data.sessions.filter((s) => s.id !== id) });
 export const removeArea = (id: string) =>
   set({
+    ...data,
     settings: { ...data.settings, areas: data.settings.areas.filter((a) => a.id !== id) },
     sessions: data.sessions.filter((s) => s.areaId !== id),
   });
@@ -64,15 +73,10 @@ export const removeArea = (id: string) =>
 export function importData(text: string) {
   const d = JSON.parse(text) as Data;
   if (!Array.isArray(d?.sessions) || !Array.isArray(d?.settings?.areas)) throw new Error("Invalid backup");
-  set({ settings: { ...DEFAULTS.settings, ...d.settings }, sessions: d.sessions });
+  set({ settings: { ...DEFAULTS.settings, ...d.settings }, sessions: d.sessions, appUse: d.appUse, sleepAsked: d.sleepAsked });
 }
-export function exportData() {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-  a.download = "168hrs-log-backup.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
+export const exportData = () =>
+  saveFile("168hrs-log-backup.json", new Blob([JSON.stringify(data)], { type: "application/json" }));
 export const reset = () => set(DEFAULTS);
 
 /** Current time, refreshed every second. */
@@ -83,4 +87,47 @@ export function useNow() {
     return () => clearInterval(t);
   }, []);
   return now;
+}
+
+/** Adds a finished entry. Returns an error message, or null on success. */
+export function addSession(areaId: string, from: number, to: number): string | null {
+  const now = Date.now();
+  if (to <= from) return "End must be after start.";
+  if (to > now) return "That time is in the future.";
+  const hit = data.sessions.find((s) => s.start < to && (s.end ?? now) > from);
+  if (hit) {
+    const name = data.settings.areas.find((a) => a.id === hit.areaId)?.name ?? "another entry";
+    return `Overlaps with ${name} (${new Date(hit.start).toLocaleString()}${hit.end ? "" : ", still running"}).`;
+  }
+  set({ ...data, sessions: [...data.sessions, { id: crypto.randomUUID(), areaId, start: from, end: to }] });
+  return null;
+}
+
+export const skipSleep = () => set({ ...data, sleepAsked: new Date(Date.now() - 4 * 3_600_000).toDateString() });
+export function logSleep(from: number, to: number) {
+  const error = addSession(SLEEP.id, from, to);
+  if (error) return error;
+  const { areas } = data.settings;
+  if (!areas.some((a) => a.id === SLEEP.id)) patch({ areas: [...areas, SLEEP] });
+  skipSleep();
+  return null;
+}
+
+/** Records time the app is on screen. A heartbeat, so it survives the app being killed. */
+export function trackAppUse() {
+  let open = false;
+  const beat = () => {
+    const now = Date.now();
+    const list = [...(data.appUse ?? [])];
+    const last = list[list.length - 1];
+    const visible = document.visibilityState === "visible";
+    if (open && last && now - last.end < 15000) list[list.length - 1] = { start: last.start, end: now };
+    else if (visible) list.push({ start: now, end: now });
+    else return;
+    open = visible;
+    set({ ...data, appUse: list });
+  };
+  document.addEventListener("visibilitychange", beat);
+  setInterval(beat, 5000);
+  beat();
 }

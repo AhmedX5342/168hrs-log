@@ -33,3 +33,19 @@ export const stopwatch = (ms: number) =>
 export const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", o).format(t);
 export const clock = (t: number, f: "12" | "24") =>
   fmt(t, { hour: "2-digit", minute: "2-digit", hourCycle: f === "12" ? "h12" : "h23" });
+
+/** Stretches inside [from, to) with nothing logged, counted from the first day the app has data. */
+export function gaps(sessions: Session[], from: number, to: number, now: number, appUse: { start: number }[] = []) {
+  const first = Math.min(now, ...sessions.map((s) => s.start), ...appUse.map((u) => u.start));
+  const end = Math.min(to, now);
+  let cursor = Math.max(from, startOfDay(first));
+  const out: [number, number][] = [];
+  for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
+    if (s.start >= end) break;
+    if (s.start > cursor) out.push([cursor, s.start]);
+    cursor = Math.max(cursor, s.end ?? now);
+  }
+  if (end > cursor) out.push([cursor, end]);
+  return out;
+}
+export const length = (list: [number, number][]) => list.reduce((n, [a, b]) => n + b - a, 0);
