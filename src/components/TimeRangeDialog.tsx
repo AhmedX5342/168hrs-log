@@ -1,48 +1,57 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { DateField, isoDay } from "@/components/DateField";
+import { Modal } from "@/components/Modal";
+import { TimeField, emptyTime, toTime } from "@/components/TimeField";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useData } from "@/lib/store";
 import { addDays } from "@/lib/time";
-
-const isoDay = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 /** With askDate the date is when it started; without, the range ends today. Crossing midnight is handled. */
 export function TimeRangeDialog({ title, labels = ["Start", "End"], askDate, cancel = "Cancel", onSave, onClose }: {
   title: string; labels?: [string, string]; askDate?: boolean; cancel?: string;
   onSave: (from: number, to: number) => string | null; onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const { clockFormat, weekStartsOn } = useData().settings;
   const [date, setDate] = useState(() => isoDay(Date.now()));
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  // On the 12-hour clock, guess AM/PM: bed in the evening and wake in the morning, otherwise the current half of the day
+  const nowPm = new Date().getHours() >= 12;
+  const [start, setStart] = useState(() => emptyTime(askDate ? nowPm : true));
+  const [end, setEnd] = useState(() => emptyTime(askDate ? nowPm : false));
   const [error, setError] = useState("");
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent, close: () => void) => {
     e.preventDefault();
-    let from = new Date(`${date}T${start}`).getTime();
-    let to = new Date(`${date}T${end}`).getTime();
-    if (start === end) return setError("Start and end are the same.");
+    const startTime = toTime(start, clockFormat);
+    const endTime = toTime(end, clockFormat);
+    if (!startTime || !endTime) {
+      const hours = clockFormat === "12" ? "1 to 12" : "0 to 23";
+      return setError(`Enter both times, with hours from ${hours} and minutes from 0 to 59.`);
+    }
+    if (startTime === endTime) return setError("Start and end are the same.");
+    let from = new Date(`${date}T${startTime}`).getTime();
+    let to = new Date(`${date}T${endTime}`).getTime();
     if (to < from) { if (askDate) to = addDays(to, 1); else from = addDays(from, -1); }
     const message = onSave(from, to);
-    if (message) setError(message); else onClose();
+    if (message) setError(message); else close();
   };
 
   return (
-    <dialog ref={ref} onCancel={onClose} className="m-auto w-[min(92vw,22rem)] rounded-2xl border bg-card p-5 text-foreground backdrop:bg-black/60">
-      <form onSubmit={submit} className="space-y-3">
-        <h2 className="text-2xl">{title}</h2>
-        {askDate && <div><Label>Date started</Label><Input type="date" required max={isoDay(Date.now())} value={date} onChange={(e) => setDate(e.target.value)} /></div>}
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>{labels[0]}</Label><Input type="time" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
-          <div><Label>{labels[1]}</Label><Input type="time" required value={end} onChange={(e) => setEnd(e.target.value)} /></div>
-        </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>{cancel}</Button>
-          <Button type="submit">Save</Button>
-        </div>
-      </form>
-    </dialog>
+    <Modal onClose={onClose}>
+      {(close) => (
+        <form onSubmit={(e) => submit(e, close)} noValidate className="space-y-3">
+          <h2 className="text-2xl">{title}</h2>
+          {askDate && <DateField label="Date started" value={date} onChange={setDate} weekStartsOn={weekStartsOn} />}
+          <div className="grid grid-cols-2 gap-3">
+            <TimeField label={labels[0]} value={start} onChange={setStart} format={clockFormat} />
+            <TimeField label={labels[1]} value={end} onChange={setEnd} format={clockFormat} />
+          </div>
+          {error && <p role="alert" className="animate-in fade-in-0 slide-in-from-top-1 text-sm text-red-500">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={close}>{cancel}</Button>
+            <Button type="submit">Save</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

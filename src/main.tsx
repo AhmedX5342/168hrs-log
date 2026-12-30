@@ -1,10 +1,11 @@
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter, NavLink, Route, Routes } from "react-router-dom";
+import { HashRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { BarChart3, House, ListTodo, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logSleep, skipSleep, trackAppUse, useData } from "@/lib/store";
 import { TimeRangeDialog } from "@/components/TimeRangeDialog";
+import { LOADER_REVOLUTION_MS, LoadingScreen } from "@/components/LoadingScreen";
 import Onboarding from "@/pages/Onboarding";
 import Home from "@/pages/Home";
 import Tasks from "@/pages/Tasks";
@@ -21,10 +22,18 @@ const NAV = [
 
 function App() {
   const { settings, sleepAsked } = useData();
-  useEffect(() => {
+  const { pathname } = useLocation();
+  const [ready, setReady] = useState(false);
+  // Layout effect: the theme must be applied before the loader is first painted
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", settings.theme === "dark");
   }, [settings.theme]);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), LOADER_REVOLUTION_MS);
+    return () => clearTimeout(t);
+  }, []);
 
+  if (!ready) return <LoadingScreen />;
   if (!settings.onboarded) return <Onboarding />;
 
   return (
@@ -52,7 +61,7 @@ function App() {
         </p>
       </aside>
       <main className="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-8 md:pb-12 md:pt-10">
-        <div className="mx-auto max-w-6xl animate-fade-up">
+        <div key={pathname} className={cn("mx-auto max-w-6xl", "animate-in fade-in-0 slide-in-from-bottom-3 duration-300 motion-reduce:animate-none")}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/tasks" element={<Tasks />} />

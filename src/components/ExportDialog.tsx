@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,7 +8,6 @@ import { addDays } from "@/lib/time";
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
   const data = useData();
-  const ref = useRef<HTMLDialogElement>(null);
   const today = new Date().toLocaleDateString("en-CA");
   const [mode, setMode] = useState<"year" | "month" | "range">("month");
   const [year, setYear] = useState(today.slice(0, 4));
@@ -15,9 +15,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState(today);
   const [status, setStatus] = useState("");
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent, close: () => void) => {
     e.preventDefault();
     const [y, m] = month.split("-").map(Number);
     const [from, to] =
@@ -29,33 +28,35 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     try {
       // loaded on demand: the Excel library is large
       await (await import("@/lib/excel")).exportExcel(data, from, to);
-      onClose();
+      close();
     } catch { setStatus("Export failed."); }
   };
 
   return (
-    <dialog ref={ref} onCancel={onClose} className="m-auto w-[min(92vw,22rem)] rounded-2xl border bg-card p-5 text-foreground backdrop:bg-black/60">
-      <form onSubmit={submit} className="space-y-3">
-        <h2 className="text-2xl">Export to Excel</h2>
-        <div className="grid grid-cols-3 gap-2">
-          {(["year", "month", "range"] as const).map((x) => (
-            <Button key={x} type="button" className="capitalize" variant={x === mode ? "default" : "outline"} onClick={() => setMode(x)}>{x === "range" ? "Period" : x}</Button>
-          ))}
-        </div>
-        {mode === "year" && <div><Label>Year</Label><Input type="number" min={2000} max={2100} required value={year} onChange={(e) => setYear(e.target.value)} /></div>}
-        {mode === "month" && <div><Label>Month</Label><Input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} /></div>}
-        {mode === "range" && (
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>From date</Label><Input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
-            <div><Label>To date</Label><Input type="date" required value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+    <Modal onClose={onClose}>
+      {(close) => (
+        <form onSubmit={(e) => submit(e, close)} className="space-y-3">
+          <h2 className="text-2xl">Export to Excel</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {(["year", "month", "range"] as const).map((x) => (
+              <Button key={x} type="button" className="capitalize" variant={x === mode ? "default" : "outline"} onClick={() => setMode(x)}>{x === "range" ? "Period" : x}</Button>
+            ))}
           </div>
-        )}
-        <p className="text-sm text-muted-foreground">{status}</p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={status === "Preparing…"}>Export</Button>
-        </div>
-      </form>
-    </dialog>
+          {mode === "year" && <div><Label>Year</Label><Input type="number" min={2000} max={2100} required value={year} onChange={(e) => setYear(e.target.value)} /></div>}
+          {mode === "month" && <div><Label>Month</Label><Input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} /></div>}
+          {mode === "range" && (
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>From date</Label><Input type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></div>
+              <div><Label>To date</Label><Input type="date" required value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+            </div>
+          )}
+          <p className="text-sm text-muted-foreground">{status}</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={close}>Cancel</Button>
+            <Button type="submit" disabled={status === "Preparing…"}>Export</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

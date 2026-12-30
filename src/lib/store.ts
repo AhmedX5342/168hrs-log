@@ -7,6 +7,7 @@ export interface Session { id: string; areaId: string; start: number; end: numbe
 export interface Settings {
   name: string; onboarded: boolean; theme: "light" | "dark";
   weekStartsOn: number; clockFormat: "12" | "24"; areas: Area[];
+  homeChart?: "bar" | "pie";
 }
 export interface Data {
   settings: Settings; sessions: Session[];
