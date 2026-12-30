@@ -1,20 +1,25 @@
 import type { Session } from "./store";
 
 export const HOUR = 3_600_000;
+/** yyyy-mm-dd in local time */
+export const isoDay = (t: number) => new Date(t).toLocaleDateString("en-CA");
 export const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 export const addDays = (t: number, n: number) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
 export const addMonths = (t: number, n: number) => { const d = new Date(t); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getTime(); };
 export const startOfWeek = (t: number, first: number) => addDays(startOfDay(t), -((new Date(t).getDay() - first + 7) % 7));
 
-export type Period = "day" | "week" | "month";
+export type Period = "day" | "week" | "month" | "year";
 export function range(period: Period, t: number, first: number): [number, number] {
   if (period === "day") return [startOfDay(t), addDays(startOfDay(t), 1)];
   if (period === "week") { const s = startOfWeek(t, first); return [s, addDays(s, 7)]; }
+  if (period === "year") { const s = new Date(startOfDay(t)).setMonth(0, 1); return [s, addMonths(s, 12)]; }
   const s = addMonths(startOfDay(t), 0);
   return [s, addMonths(s, 1)];
 }
 export const shift = (period: Period, t: number, n: number) =>
-  period === "month" ? addMonths(t, n) : addDays(t, period === "week" ? n * 7 : n);
+  period === "year" ? addMonths(t, n * 12)
+  : period === "month" ? addMonths(t, n)
+  : addDays(t, period === "week" ? n * 7 : n);
 
 /** Milliseconds per area inside [from, to). Sessions crossing a boundary are split. */
 export function totals(sessions: Session[], from: number, to: number, now: number) {

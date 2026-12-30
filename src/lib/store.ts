@@ -98,17 +98,46 @@ export function useNow() {
   return now;
 }
 
+/** Why [from, to) can't be saved, or null if it can. to is null for the running timer. */
+function conflict(from: number, to: number | null, ignore?: string): string | null {
+  const now = Date.now();
+  if (to !== null && to <= from) return "End must be after start.";
+  if (from > now || (to ?? 0) > now) return "That time is in the future.";
+  const hit = data.sessions.find((s) => s.id !== ignore && s.start < (to ?? now) && (s.end ?? now) > from);
+  if (!hit) return null;
+  const name = nameOf(hit, data.settings.areas);
+  return `Overlaps with ${name} (${new Date(hit.start).toLocaleString()}${hit.end ? "" : ", still running"}).`;
+}
+
 /** Adds a finished entry. Returns an error message, or null on success. */
 export function addSession(areaId: string, from: number, to: number, label?: string): string | null {
-  const now = Date.now();
-  if (to <= from) return "End must be after start.";
-  if (to > now) return "That time is in the future.";
-  const hit = data.sessions.find((s) => s.start < to && (s.end ?? now) > from);
-  if (hit) {
-    const name = nameOf(hit, data.settings.areas);
-    return `Overlaps with ${name} (${new Date(hit.start).toLocaleString()}${hit.end ? "" : ", still running"}).`;
-  }
+  const error = conflict(from, to);
+  if (error) return error;
   set({ ...data, sessions: [...data.sessions, { id: crypto.randomUUID(), areaId, start: from, end: to, label }] });
+  return null;
+}
+
+/** Changes an existing entry. Returns an error message, or null on success. */
+export function updateSession(next: Session): string | null {
+  const old = data.sessions.find((s) => s.id === next.id);
+  if (!old) return "This entry no longer exists.";
+  let { start: from, end: to } = next;
+  // Times are edited to the minute but stored to the millisecond: an overlap with a
+  // neighbour of under a minute is only rounding, so meet the neighbour's edge instead.
+  for (const s of data.sessions) {
+    if (s.id === next.id) continue;
+    const end = s.end ?? Date.now();
+    if (from !== old.start && s.start < from && end > from && end - from < 60_000) from = end;
+    if (to !== null && to !== old.end && s.start > from && to > s.start && to - s.start < 60_000) to = s.start;
+  }
+  // Unchanged times aren't re-checked, so an area or name can always be corrected
+  if (from !== old.start || to !== old.end) {
+    const error = conflict(from, to, next.id);
+    if (error) return error;
+  }
+  if (next.areaId === SLEEP.id && !data.settings.areas.some((a) => a.id === SLEEP.id))
+    patch({ areas: [...data.settings.areas, SLEEP] });
+  set({ ...data, sessions: data.sessions.map((s) => (s.id === next.id ? { ...next, start: from, end: to } : s)) });
   return null;
 }
 

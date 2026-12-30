@@ -7,10 +7,10 @@ import { clock, duration, fmt } from "@/lib/time";
 const VIEWS = [["bar", "Bar chart", BarChart3], ["pie", "Pie chart", PieChart],
   ["timeline", "Timeline", GanttChart], ["schedule", "Schedule", CalendarDays]] as const;
 
-export function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+export function ViewToggle({ view, onChange, only }: { view: View; onChange: (v: View) => void; only?: View[] }) {
   return (
     <div className="flex gap-1" role="group" aria-label="View">
-      {VIEWS.map(([v, label, Icon]) => (
+      {VIEWS.filter(([v]) => !only || only.includes(v)).map(([v, label, Icon]) => (
         <Button key={v} size="icon" variant={view === v ? "default" : "outline"} aria-label={label} title={label}
           aria-pressed={view === v} onClick={() => onChange(v)}><Icon /></Button>
       ))}
