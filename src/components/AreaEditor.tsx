@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,12 @@ export function AreaEditor({
   const [icon, setIcon] = useState("sparkles");
   const update = (id: string, p: Partial<Area>) =>
     onChange(areas.map((a) => (a.id === id ? { ...a, ...p } : a)));
+  /** Swaps an area with its neighbour */
+  const move = (from: number, by: 1 | -1) => {
+    const next = [...areas];
+    [next[from], next[from + by]] = [next[from + by], next[from]];
+    onChange(next);
+  };
   const add = () => {
     if (!name.trim()) return;
     onChange([
@@ -36,11 +42,29 @@ export function AreaEditor({
   };
   return (
     <div className="space-y-2">
-      {areas.map((a) => (
+      {areas.map((a, i) => (
         <div
           key={a.id}
-          className="flex items-center gap-3 rounded-2xl border bg-card p-3"
+          className="flex items-center gap-2 rounded-2xl border bg-card p-3"
         >
+          <div className="flex shrink-0 flex-col">
+            {([-1, 1] as const).map((by) => (
+              <button
+                key={by}
+                type="button"
+                aria-label={`Move ${a.name} ${by < 0 ? "up" : "down"}`}
+                disabled={!areas[i + by]}
+                onClick={() => move(i, by)}
+                className="flex h-6 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+              >
+                {by < 0 ? (
+                  <ChevronUp className="size-4" />
+                ) : (
+                  <ChevronDown className="size-4" />
+                )}
+              </button>
+            ))}
+          </div>
           <div
             className="flex size-9 shrink-0 items-center justify-center rounded-xl"
             style={{ background: tint(a.color), color: a.color }}
@@ -49,6 +73,7 @@ export function AreaEditor({
           </div>
           <Input
             aria-label="Area name"
+            className="min-w-0"
             value={a.name}
             onChange={(e) => update(a.id, { name: e.target.value })}
           />

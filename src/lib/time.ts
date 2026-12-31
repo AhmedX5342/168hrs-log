@@ -112,6 +112,22 @@ export const appTime = (
     0,
   );
 
+/** yyyy-mm-dd of each day in the month starting at month that has an entry */
+export function markedDays(sessions: Session[], month: number, now: number) {
+  const days = new Set<string>();
+  const nextMonth = addMonths(month, 1);
+  for (const s of sessions) {
+    const end = Math.min(s.end ?? now, nextMonth);
+    for (
+      let d = startOfDay(Math.max(s.start, month));
+      d < end;
+      d = startOfDay(addDays(d, 1))
+    )
+      days.add(isoDay(d));
+  }
+  return days;
+}
+
 /** Sessions plus a pseudo-session for every unlogged stretch, so views can draw them alike */
 export const withGaps = (
   sessions: Session[],

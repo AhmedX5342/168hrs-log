@@ -118,6 +118,7 @@ src/
 ```bash
 npm run build
 npx cap add android   # first time only
+npm run icons         # app icon and splash from assets/
 npx cap sync android
 ```
 
@@ -138,6 +139,9 @@ npm ci
 
 # Build web application
 npm run build
+
+# Generate the app icon and splash from assets/
+npm run icons
 
 # Sync Capacitor Android
 npx cap sync android

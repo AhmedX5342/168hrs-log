@@ -25,6 +25,7 @@ export interface Settings {
   areas: Area[];
   homeChart?: View;
   analyticsView?: View;
+  tasksView?: "list" | "grid";
 }
 export interface Data {
   settings: Settings;
@@ -122,14 +123,21 @@ const stopped = () =>
   data.sessions.map((s) => (s.end === null ? { ...s, end: Date.now() } : s));
 export const stop = () => set({ ...data, sessions: stopped() });
 /** Only one timer runs at a time: starting one stops the other. */
-export const start = (areaId: string, label?: string) =>
+export const start = (areaId: string, label?: string) => {
+  const { areas } = data.settings;
+  // Sleep joins the areas the first time it's used, so charts can name and colour it
+  const addSleep = areaId === SLEEP.id && !areas.some((a) => a.id === areaId);
   set({
     ...data,
+    settings: addSleep
+      ? { ...data.settings, areas: [...areas, SLEEP] }
+      : data.settings,
     sessions: [
       ...stopped(),
       { id: crypto.randomUUID(), areaId, start: Date.now(), end: null, label },
     ],
   });
+};
 export const removeSession = (id: string) =>
   set({ ...data, sessions: data.sessions.filter((s) => s.id !== id) });
 export const removeArea = (id: string) =>
@@ -249,6 +257,23 @@ export function updateSession(next: Session): string | null {
     ),
   });
   return null;
+}
+
+/** Whether to skip asking about last night: already answered, or a timer already covers it */
+export function sleepAnswered({ sessions, sleepAsked }: Data) {
+  // A "day" here starts at 4 a.m., so staying up past midnight doesn't ask early
+  const day = (t: number) => new Date(t - 4 * 3_600_000).toDateString();
+  const today = day(Date.now());
+  return (
+    sleepAsked === today ||
+    sessions.some(
+      (s) =>
+        s.areaId === SLEEP.id &&
+        // Running, or at least 3 hours long (a night rather than a nap) and ended today
+        (s.end === null ||
+          (s.end - s.start >= 3 * 3_600_000 && day(s.end) === today)),
+    )
+  );
 }
 
 export const skipSleep = () =>

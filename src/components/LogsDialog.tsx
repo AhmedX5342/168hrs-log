@@ -21,6 +21,7 @@ import {
   clock,
   duration,
   fmt,
+  markedDays,
   startOfDay,
 } from "@/lib/time";
 
@@ -60,20 +61,7 @@ export function LogsDialog({
     .filter((s) => s.start < last && (s.end ?? now) > first)
     .sort((a, b) => b.start - a.start);
 
-  // Days of the visible month that have entries
-  const marked = new Set<string>();
-  if (calendarOpen) {
-    const nextMonth = addMonths(month, 1);
-    for (const s of sessions) {
-      const end = Math.min(s.end ?? now, nextMonth);
-      for (
-        let d = startOfDay(Math.max(s.start, month));
-        d < end;
-        d = startOfDay(addDays(d, 1))
-      )
-        marked.add(isoDay(d));
-    }
-  }
+  const marked = calendarOpen ? markedDays(sessions, month, now) : undefined;
   const pick = (day: string | null) => {
     setPicked(day);
     setShown(PAGE);

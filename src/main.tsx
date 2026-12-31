@@ -6,10 +6,18 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import { BarChart3, House, ListTodo, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { logSleep, skipSleep, trackAppUse, useData } from "@/lib/store";
+import {
+  logSleep,
+  skipSleep,
+  sleepAnswered,
+  trackAppUse,
+  useData,
+} from "@/lib/store";
+import { useSwipe } from "@/lib/swipe";
 import { TimeRangeDialog } from "@/components/TimeRangeDialog";
 import {
   LOADER_REVOLUTION_MS,
@@ -30,8 +38,15 @@ const NAV = [
 ];
 
 function App() {
-  const { settings, sleepAsked } = useData();
-  const { pathname } = useLocation();
+  const data = useData();
+  const { settings } = data;
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  // Swiping left goes to the next page in the nav, right to the previous one
+  const swipe = useSwipe((step) => {
+    const next = NAV[NAV.findIndex((n) => n.to === pathname) + step];
+    if (next) navigate(next.to, { state: { swiped: step } });
+  });
   const [ready, setReady] = useState(false);
   // Layout effect: the theme must be applied before the loader is first painted
   useLayoutEffect(() => {
@@ -50,7 +65,7 @@ function App() {
 
   return (
     <div className="flex min-h-screen">
-      {sleepAsked !== new Date(Date.now() - 4 * 3_600_000).toDateString() && (
+      {!sleepAnswered(data) && (
         <TimeRangeDialog
           title="How did you sleep last night?"
           labels={["Went to bed", "Woke up"]}
@@ -92,12 +107,20 @@ function App() {
           <span className="text-foreground">{settings.name}</span>.
         </p>
       </aside>
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-6 sm:px-8 md:pb-12 md:pt-10">
+      <main
+        {...swipe}
+        className="min-w-0 flex-1 overflow-x-clip px-4 pb-28 pt-6 sm:px-8 md:pb-12 md:pt-10"
+      >
         <div
           key={pathname}
           className={cn(
             "mx-auto max-w-6xl",
-            "animate-in fade-in-0 slide-in-from-bottom-3 duration-300 motion-reduce:animate-none",
+            "animate-in fade-in-0 duration-300 motion-reduce:animate-none",
+            state?.swiped === 1
+              ? "slide-in-from-right-8"
+              : state?.swiped === -1
+                ? "slide-in-from-left-8"
+                : "slide-in-from-bottom-3",
           )}
         >
           <Routes>

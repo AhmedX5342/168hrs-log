@@ -26,6 +26,8 @@ jobs:
       - name: Add and sync Capacitor Android
         run: |
           [ -d android ] || npx cap add android
+          # Replace Capacitor's default icon and splash with the images in assets/
+          npx capacitor-assets generate --android
           npx cap sync android
       # Same signing key every build, so a new APK installs over the old one and keeps your data
       - name: Restore debug keystore

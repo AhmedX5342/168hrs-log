@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, Plus, Square } from "lucide-react";
+import { LayoutGrid, List, Play, Plus, Search, Square } from "lucide-react";
 import { TimeRangeDialog } from "@/components/TimeRangeDialog";
 import { Modal } from "@/components/Modal";
 import { Input } from "@/components/ui/input";
@@ -12,10 +12,12 @@ import {
   SLEEP,
   addSession,
   logSleep,
+  patch,
   start,
   stop,
   useData,
   useNow,
+  type Area,
 } from "@/lib/store";
 import {
   clock,
@@ -36,6 +38,8 @@ export default function Tasks() {
   /** asking for the name of an "Other" entry, before starting a timer or logging by hand */
   const [naming, setNaming] = useState<"start" | "log" | null>(null);
   const [label, setLabel] = useState("");
+  const [query, setQuery] = useState("");
+  const view = settings.tasksView ?? "list";
   const now = useNow();
   const today = totals(
     sessions,
@@ -53,151 +57,201 @@ export default function Tasks() {
       now,
     ).app ?? 0;
 
+  // Sleep is always offered, so a nap can be started even before any sleep is logged
+  const areas = settings.areas.some((a) => a.id === SLEEP.id)
+    ? settings.areas
+    : [...settings.areas, SLEEP];
+  const tasks = [...areas, OTHER]
+    .map((area) => {
+      const on = running?.areaId === area.id;
+      const name = (area.id === OTHER.id && on && running?.label) || area.name;
+      return { area, name, on, elapsed: on ? now - running!.start : 0 };
+    })
+    // The running task is pinned first; the rest keep the order set in Settings
+    .sort((a, b) => Number(b.on) - Number(a.on));
+  const found =
+    view === "grid"
+      ? tasks.filter((t) =>
+          t.name.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+      : tasks;
+
+  const askName = (mode: "start" | "log") => {
+    setLabel("");
+    setNaming(mode);
+  };
+  const toggle = (area: Area, on: boolean) => {
+    if (on) stop();
+    else if (area.id === OTHER.id) askName("start");
+    else start(area.id);
+  };
+  const logByHand = (area: Area) =>
+    area.id === OTHER.id ? askName("log") : setLogging(area);
+
+  const infoCards = (
+    <>
+      <div className="rounded-2xl border border-dashed bg-card p-5">
+        <h2 className="text-xl">Unlogged today</h2>
+        <p className="my-2 font-display text-4xl">{duration(length(free))}</p>
+        <ul className="text-xs text-muted-foreground">
+          {free
+            .filter(([a, b]) => b - a >= 60000)
+            .map(([a, b]) => (
+              <li key={a}>
+                {clock(a, settings.clockFormat)} to{" "}
+                {b === now ? "now" : clock(b, settings.clockFormat)}
+              </li>
+            ))}
+        </ul>
+      </div>
+      <div className="rounded-2xl border bg-card p-5">
+        <h2 className="text-xl">App time</h2>
+        <p className="my-2 font-display text-4xl">{duration(appToday)}</p>
+        <p className="text-xs text-muted-foreground">
+          On screen today. Tracked automatically and not counted in your totals.
+        </p>
+      </div>
+    </>
+  );
+
   return (
     <>
-      <PageHeader title="Time areas" />
-      {!settings.areas.length && (
-        <p className="text-muted-foreground">
+      <PageHeader
+        title="Time areas"
+        actions={(
+          [
+            ["list", "List view", List],
+            ["grid", "Grid view", LayoutGrid],
+          ] as const
+        ).map(([v, name, Icon]) => (
+          <Button
+            key={v}
+            size="icon"
+            variant={view === v ? "default" : "outline"}
+            aria-label={name}
+            title={name}
+            aria-pressed={view === v}
+            onClick={() => patch({ tasksView: v })}
+          >
+            <Icon />
+          </Button>
+        ))}
+      />
+      {!settings.areas.some((a) => a.id !== SLEEP.id) && (
+        <p className="mb-3 text-muted-foreground">
           Add a time area in Settings to start tracking.
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {settings.areas
-          .filter((a) => a.id !== SLEEP.id)
-          .map((a) => {
-            const on = running?.areaId === a.id;
-            return (
-              <div
-                key={a.id}
-                className="rounded-2xl border bg-card p-5 shadow-soft"
-                style={on ? { borderColor: a.color } : undefined}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex size-10 items-center justify-center rounded-xl"
-                    style={{ background: tint(a.color), color: a.color }}
-                  >
-                    <LifeAreaIcon icon={a.icon} className="size-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl">{a.name}</h2>
-                    <p className="text-xs text-muted-foreground">
-                      {duration(today[a.id] ?? 0)} today
-                    </p>
-                  </div>
+      {view === "list" ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {found.map(({ area, name, on, elapsed }) => (
+            <div
+              key={area.id}
+              className="rounded-2xl border bg-card p-5 shadow-soft"
+              style={on ? { borderColor: area.color } : undefined}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className="flex size-10 items-center justify-center rounded-xl"
+                  style={{ background: tint(area.color), color: area.color }}
+                >
+                  <LifeAreaIcon icon={area.icon} className="size-5" />
                 </div>
-                <p className="my-4 font-display text-4xl tabular-nums">
-                  {stopwatch(on ? now - running.start : 0)}
-                </p>
+                <div>
+                  <h2 className="text-xl">{name}</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {duration(today[area.id] ?? 0)} today
+                  </p>
+                </div>
+              </div>
+              <p className="my-4 font-display text-4xl tabular-nums">
+                {stopwatch(elapsed)}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1 rounded-full"
+                  variant={on ? "default" : "outline"}
+                  onClick={() => toggle(area, on)}
+                >
+                  {on ? <Square /> : <Play />} {on ? "Stop" : "Start"}
+                </Button>
+                <Button
+                  className="rounded-full"
+                  variant="outline"
+                  onClick={() => logByHand(area)}
+                >
+                  <Plus /> Log
+                </Button>
+              </div>
+            </div>
+          ))}
+          {infoCards}
+        </div>
+      ) : (
+        <>
+          <div className="relative mb-3 max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="Search tasks"
+              placeholder="Search tasks"
+              className="rounded-full pl-9"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          {!found.length && (
+            <p className="mb-3 text-sm text-muted-foreground">
+              No tasks match your search.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {found.map(({ area, name, on, elapsed }) => (
+              <div
+                key={area.id}
+                className="flex aspect-square min-w-0 flex-col items-center justify-between rounded-2xl border bg-card p-3 text-center shadow-soft"
+                style={on ? { borderColor: area.color } : undefined}
+              >
+                <div
+                  className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: tint(area.color), color: area.color }}
+                >
+                  <LifeAreaIcon icon={area.icon} className="size-4" />
+                </div>
+                <div className="w-full min-w-0">
+                  <h2 className="truncate text-lg">{name}</h2>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {on
+                      ? stopwatch(elapsed)
+                      : `${duration(today[area.id] ?? 0)} today`}
+                  </p>
+                </div>
                 <div className="flex gap-2">
                   <Button
-                    className="flex-1 rounded-full"
+                    size="icon"
+                    className="rounded-full"
                     variant={on ? "default" : "outline"}
-                    onClick={() => (on ? stop() : start(a.id))}
+                    aria-label={`${on ? "Stop" : "Start"} ${name}`}
+                    onClick={() => toggle(area, on)}
                   >
-                    {on ? (
-                      <>
-                        <Square /> Stop
-                      </>
-                    ) : (
-                      <>
-                        <Play /> Start
-                      </>
-                    )}
+                    {on ? <Square /> : <Play />}
                   </Button>
                   <Button
+                    size="icon"
                     className="rounded-full"
                     variant="outline"
-                    onClick={() => setLogging(a)}
+                    aria-label={`Log ${name}`}
+                    onClick={() => logByHand(area)}
                   >
-                    <Plus /> Log
+                    <Plus />
                   </Button>
                 </div>
               </div>
-            );
-          })}
-        <div
-          className="rounded-2xl border bg-card p-5 shadow-soft"
-          style={
-            running?.areaId === OTHER.id
-              ? { borderColor: OTHER.color }
-              : undefined
-          }
-        >
-          <h2 className="text-xl">
-            {(running?.areaId === OTHER.id && running.label) || OTHER.name}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {duration(today[OTHER.id] ?? 0)} today
-          </p>
-          <p className="my-4 font-display text-4xl tabular-nums">
-            {stopwatch(running?.areaId === OTHER.id ? now - running.start : 0)}
-          </p>
-          <div className="flex gap-2">
-            {running?.areaId === OTHER.id ? (
-              <Button className="flex-1 rounded-full" onClick={stop}>
-                <Square /> Stop
-              </Button>
-            ) : (
-              <Button
-                className="flex-1 rounded-full"
-                variant="outline"
-                onClick={() => {
-                  setLabel("");
-                  setNaming("start");
-                }}
-              >
-                <Play /> Start
-              </Button>
-            )}
-            <Button
-              className="rounded-full"
-              variant="outline"
-              onClick={() => {
-                setLabel("");
-                setNaming("log");
-              }}
-            >
-              <Plus /> Log
-            </Button>
+            ))}
           </div>
-        </div>
-        <div className="rounded-2xl border border-dashed bg-card p-5">
-          <h2 className="text-xl">Unlogged today</h2>
-          <p className="my-2 font-display text-4xl">{duration(length(free))}</p>
-          <ul className="text-xs text-muted-foreground">
-            {free
-              .filter(([a, b]) => b - a >= 60000)
-              .map(([a, b]) => (
-                <li key={a}>
-                  {clock(a, settings.clockFormat)} to{" "}
-                  {b === now ? "now" : clock(b, settings.clockFormat)}
-                </li>
-              ))}
-          </ul>
-        </div>
-        <div className="rounded-2xl border bg-card p-5">
-          <h2 className="text-xl">App time</h2>
-          <p className="my-2 font-display text-4xl">{duration(appToday)}</p>
-          <p className="text-xs text-muted-foreground">
-            On screen today. Tracked automatically and not counted in your
-            totals.
-          </p>
-        </div>
-        <div className="rounded-2xl border bg-card p-5">
-          <h2 className="text-xl">Sleep</h2>
-          <p className="my-2 font-display text-4xl">
-            {duration(today[SLEEP.id] ?? 0)}
-          </p>
-          <Button
-            variant="outline"
-            className="rounded-full"
-            onClick={() => setLogging(SLEEP)}
-          >
-            <Plus /> Log sleep
-          </Button>
-        </div>
-      </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">{infoCards}</div>
+        </>
+      )}
       {naming && (
         <Modal onClose={() => setNaming(null)}>
           {(close) => (

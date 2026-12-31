@@ -1,11 +1,13 @@
 import { useState } from "react";
 import {
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Download,
   Pencil,
   Trash2,
 } from "lucide-react";
+import { Calendar } from "@/components/Calendar";
 import { ExportDialog } from "@/components/ExportDialog";
 import { LogsDialog } from "@/components/LogsDialog";
 import { PageHeader } from "@/components/PageHeader";
@@ -28,6 +30,8 @@ import {
   clock,
   duration,
   fmt,
+  isoDay,
+  markedDays,
   range,
   shift,
   sum,
@@ -43,6 +47,8 @@ export default function Analytics() {
   const now = useNow();
   const [period, setPeriod] = useState<Period>("week");
   const [date, setDate] = useState(Date.now);
+  /** month shown by the day view's date search, or null while it's closed */
+  const [searchMonth, setSearchMonth] = useState<number | null>(null);
   const [from, to] = range(period, date, settings.weekStartsOn);
   const all = withGaps(sessions, from, to, now, appUse);
   const values = totals(all, from, to, now);
@@ -148,11 +154,38 @@ export default function Analytics() {
         </Button>
       </div>
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        {period === "day" && (
+          <Button
+            variant="outline"
+            aria-expanded={searchMonth !== null}
+            onClick={() =>
+              setSearchMonth(searchMonth === null ? addMonths(from, 0) : null)
+            }
+          >
+            <CalendarDays />
+            {searchMonth === null ? "Search by date" : "Hide calendar"}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => setExporting(true)}>
           <Download /> Export to Excel
         </Button>
       </div>
+      {period === "day" && searchMonth !== null && (
+        <div className="mx-auto mb-4 max-w-sm animate-in fade-in-0 slide-in-from-top-2 rounded-xl bg-card duration-200">
+          <Calendar
+            month={searchMonth}
+            onMonthChange={setSearchMonth}
+            selected={isoDay(from)}
+            marked={markedDays(sessions, searchMonth, now)}
+            weekStartsOn={settings.weekStartsOn}
+            onPick={(day) => {
+              setDate(new Date(`${day}T00:00`).getTime());
+              setSearchMonth(null);
+            }}
+          />
+        </div>
+      )}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-2xl border bg-card p-5">
